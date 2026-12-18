@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moonlit Relics — a tiny card duel</title>
+<style>
+  :root{
+    --bg:#0d1026; --panel:#171b3d; --panel2:#1f2450; --ink:#f4f1ff; --muted:#a9aede;
+    --gold:#ffd166; --pink:#ff6b9d; --teal:#4fe3c1; --violet:#9b7bff; --red:#ff5d5d;
+    --card-w:158px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(155,123,255,.35), transparent 60%),
+      radial-gradient(800px 480px at 90% 0%, rgba(79,227,193,.22), transparent 60%),
+      radial-gradient(700px 600px at 50% 115%, rgba(255,107,157,.20), transparent 60%),
+      var(--bg);
+    color:var(--ink); min-height:100vh; padding:18px 14px 30px;
+  }
+  .stars{position:fixed; inset:0; pointer-events:none; opacity:.55;
+    background-image:
+      radial-gradient(2px 2px at 12% 22%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 32% 8%, #fff, transparent),
+      radial-gradient(2px 2px at 55% 18%, #ffe9a8, transparent),
+      radial-gradient(1.5px 1.5px at 74% 30%, #fff, transparent),
+      radial-gradient(2px 2px at 88% 12%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 45% 40%, #cfd6ff, transparent),
+      radial-gradient(1.5px 1.5px at 22% 55%, #fff, transparent),
+      radial-gradient(2px 2px at 93% 52%, #ffe9a8, transparent);}
+  .wrap{max-width:1080px; margin:0 auto; position:relative;}
+  header{display:flex; flex-wrap:wrap; align-items:center; gap:12px; justify-content:space-between; margin-bottom:14px;}
+  h1{font-size:clamp(26px,4vw,40px); letter-spacing:.5px;
+     background:linear-gradient(90deg,var(--gold),var(--pink),var(--violet));
+     -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .tag{color:var(--muted); font-size:14px; margin-top:2px;}
+  .btns{display:flex; gap:8px; flex-wrap:wrap;}
+  button{font:inherit; cursor:pointer; border:none; border-radius:12px; padding:10px 16px;
+    font-weight:700; transition:transform .12s, filter .12s, opacity .12s;}
+  button:hover:not(:disabled){transform:translateY(-1px); filter:brightness(1.08);}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+  .btn-ghost{background:rgba(255,255,255,.08); color:var(--ink); border:1px solid rgba(255,255,255,.18);}
+  .btn-gold{background:linear-gradient(135deg,var(--gold),#ff9e5e); color:#3a2400;}
+  .btn-pink{background:linear-gradient(135deg,var(--pink),#c86bff); color:#fff;}
+
+  .arena{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media(max-width:720px){.arena{grid-template-columns:1fr;}}
+  .fighter{background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid rgba(255,255,255,.12); border-radius:20px; padding:16px;
+    box-shadow:0 14px 34px rgba(0,0,0,.35); position:relative; overflow:hidden;}
+  .fighter::after{content:""; position:absolute; inset:auto -30% -70% -30%; height:70%;
+    background:radial-gradient(closest-side, rgba(255,209,102,.14), transparent); pointer-events:none;}
+  .fighter.enemy::after{background:radial-gradient(closest-side, rgba(255,93,93,.16), transparent);}
+  .portrait{font-size:64px; line-height:1; text-align:center; padding:6px 0 2px;
+    filter:drop-shadow(0 8px 14px rgba(0,0,0,.45)); animation:bob 3.2s ease-in-out infinite;}
+  .enemy .portrait{animation-delay:-1.6s;}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  .shake{animation:shake .38s ease;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+  .fname{text-align:center; font-size:20px; font-weight:800; margin-top:4px;}
+  .fsub{text-align:center; color:var(--muted); font-size:13px; min-height:18px;}
+  .bar{height:16px; background:rgba(255,255,255,.10); border-radius:99px; overflow:hidden; margin:12px 0 6px;
+    border:1px solid rgba(255,255,255,.12);}
+  .bar>i{display:block; height:100%; width:100%; border-radius:99px; transition:width .45s ease;
+    background:linear-gradient(90deg,#57e6a9,#4fe3c1);}
+  .enemy .bar>i{background:linear-gradient(90deg,#ff5d5d,#ff9e5e);}
+  .hptext{text-align:center; font-weight:700; font-size:14px;}
+  .chips{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-top:10px; min-height:28px;}
+  .chip{background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14);
+    padding:3px 10px; border-radius:99px; font-size:12.5px; font-weight:700;}
+  .intent{margin-top:10px; text-align:center; font-size:14px; color:var(--gold); font-weight:700; min-height:20px;}
+
+  .midbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    margin:14px 0 4px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.10);
+    border-radius:16px; padding:10px 14px;}
+  .energy{font-size:20px; letter-spacing:2px;}
+  .energy .off{opacity:.25;}
+  .stat{color:var(--muted); font-size:13.5px; font-weight:600;}
+  .stat b{color:var(--ink);}
+  .turnmsg{font-weight:800; font-size:15px;}
+
+  .hand{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; padding:22px 4px 8px; min-height:238px;}
+  .card{width:var(--card-w); min-height:216px; border-radius:16px; padding:12px 12px 10px;
+    position:relative; cursor:pointer; user-select:none; color:#fff;
+    border:2px solid rgba(255,255,255,.25);
+    box-shadow:0 12px 24px rgba(0,0,0,.4);
+    transition:transform .15s ease, box-shadow .15s ease, opacity .15s;
+    display:flex; flex-direction:column;}
+  .card:hover:not(.disabled){transform:translateY(-14px) rotate(-1deg); box-shadow:0 22px 34px rgba(0,0,0,.5);}
+  .card.disabled{opacity:.45; cursor:not-allowed; filter:saturate(.5);}
+  .card.atk{background:linear-gradient(165deg,#8e2a4e,#5c1a3d 60%,#3d1230);}
+  .card.def{background:linear-gradient(165deg,#1d5f7a,#173f63 60%,#102a4a);}
+  .card.mag{background:linear-gradient(165deg,#5b3ea8,#3d2a7d 60%,#281a57);}
+  .card.heal{background:linear-gradient(165deg,#1e7a5a,#155c46 60%,#0d4030);}
+  .cost{position:absolute; top:-10px; left:-10px; width:34px; height:34px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #ffe9a8, var(--gold) 60%, #e09a2b);
+    color:#4a2c00; font-weight:900; font-size:17px; display:flex; align-items:center; justify-content:center;
+    border:2px solid #fff3; box-shadow:0 4px 10px rgba(0,0,0,.4);}
+  .cicon{font-size:42px; text-align:center; margin:8px 0 2px; filter:drop-shadow(0 5px 8px rgba(0,0,0,.4));}
+  .cname{text-align:center; font-weight:900; font-size:16.5px; line-height:1.15;}
+  .ctype{text-align:center; font-size:11px; letter-spacing:1.6px; text-transform:uppercase; color:rgba(255,255,255,.75); margin:3px 0 8px;}
+  .ctext{font-size:13.5px; line-height:1.42; text-align:center; color:#f2efff; flex:1;}
+  .ctext b{color:var(--gold);}
+  .rarity{text-align:center; font-size:11px; letter-spacing:2px; margin-top:8px; color:rgba(255,255,255,.65); text-transform:uppercase;}
+  .card.rare{border-color:var(--gold); box-shadow:0 12px 26px rgba(255,209,102,.22);}
+  .card.rare .rarity{color:var(--gold);}
+
+  .log{background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.10); border-radius:16px;
+    padding:12px 16px; margin-top:14px; font-size:14px; line-height:1.55; min-height:74px;}
+  .log div{opacity:.92;}
+  .log div:first-child{font-weight:700; opacity:1;}
+  .log .dim{color:var(--muted);}
+
+  .overlay{position:fixed; inset:0; background:rgba(6,8,24,.78); backdrop-filter:blur(4px);
+    display:none; align-items:center; justify-content:center; padding:18px; z-index:50;}
+  .overlay.show{display:flex;}
+  .sheet{background:linear-gradient(180deg,#232961,#171b3d); border:1px solid rgba(255,255,255,.18);
+    border-radius:22px; max-width:640px; width:100%; padding:26px; box-shadow:0 30px 70px rgba(0,0,0,.6);
+    max-height:90vh; overflow:auto;}
+  .sheet h2{font-size:26px; margin-bottom:10px;}
+  .sheet p, .sheet li{color:#e6e2ff; line-height:1.6; font-size:15px;}
+  .sheet ul{margin:8px 0 8px 20px;}
+  .sheet .row{display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; justify-content:center;}
+  .rewardrow{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:16px;}
+  .big{font-size:54px; text-align:center;}
+  footer{text-align:center; color:var(--muted); font-size:12.5px; margin-top:18px;}
+  .float{position:absolute; font-weight:900; font-size:24px; pointer-events:none; z-index:5;
+    animation:rise 1s ease forwards; text-shadow:0 2px 8px rgba(0,0,0,.6);}
+  @keyframes rise{from{opacity:0; transform:translateY(8px)}25%{opacity:1}to{opacity:0; transform:translateY(-44px)}}
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🌙 Moonlit Relics</h1>
+      <div class="tag">A tiny card duel — defeat the three Guardians of the Moonlit Vault.</div>
+    </div>
+    <div class="btns">
+      <button class="btn-ghost" id="rulesBtn">📖 How to play</button>
+      <button class="btn-ghost" id="newBtn">↻ New run</button>
+    </div>
+  </header>
+
+  <div class="arena">
+    <section class="fighter" id="playerBox">
+      <div class="portrait" id="playerFace">🧙</div>
+      <div class="fname">You, the Relic Keeper</div>
+      <div class="fsub" id="playerSub">Guardian 1 of 3</div>
+      <div class="bar"><i id="playerBar"></i></div>
+      <div class="hptext" id="playerHp"></div>
+      <div class="chips" id="playerChips"></div>
+      <div class="intent" id="playerIntent"></div>
+    </section>
+
+    <section class="fighter enemy" id="enemyBox">
+      <div class="portrait" id="enemyFace">🦉</div>
+      <div class="fname" id="enemyName">Guardian</div>
+      <div class="fsub" id="enemySub"></div>
+      <div class="bar"><i id="enemyBar"></i></div>
+      <div class="hptext" id="enemyHp"></div>
+      <div class="chips" id="enemyChips"></div>
+      <div class="intent" id="enemyIntent"></div>
+    </section>
+  </div>
+
+  <div class="midbar">
+    <div class="energy" id="energy" title="Energy"></div>
+    <div class="turnmsg" id="turnMsg">Your turn — play cards, then end your turn.</div>
+    <div class="stat">Deck <b id="deckCount">0</b> · Discard <b id="discardCount">0</b> · Turn <b id="turnCount">1</b></div>
+    <button class="btn-gold" id="endBtn">End turn ➜</button>
+  </div>
+
+  <div class="hand" id="hand"></div>
+
+  <div class="log" id="log"></div>
+  <footer>Original mini-game · No downloads, no sign-up — just open and play. Tip: hover a card to lift it; greyed cards cost more energy than you have.</footer>
+</div>
+
+<div class="overlay" id="rulesOverlay">
+  <div class="sheet">
+    <h2>📖 How to play</h2>
+    <p>You are the Relic Keeper. Three Guardians guard the Moonlit Vault — beat all three in one run to win. Your health carries over between fights (you heal a little after each victory), so don't spend it all on Guardian #1!</p>
+    <ul>
+      <li><b>Energy:</b> you get <b>3 ⚡</b> every turn. Each card shows its cost in the gold circle. Unspent energy is lost.</li>
+      <li><b>Hand:</b> draw <b>5 cards</b> each turn. Cards left in hand are discarded at end of turn. When the deck runs out, the discard pile is shuffled back in.</li>
+      <li><b>Block 🛡️</b> absorbs damage before health does, but your block fades at the start of your next turn — time it against the enemy's shown intent.</li>
+      <li><b>Enemy intent:</b> the Guardian always telegraphs its next move (attack, guard, poison…). Plan around it!</li>
+      <li><b>Poison ☠️</b> deals damage at the start of the victim's turn, then decreases by 1.</li>
+      <li><b>Strength 💪</b> adds +1 damage to every attack card (yours) or hit (theirs), for the rest of the fight.</li>
+      <li><b>Star Charge ✨:</b> every card you play adds 1 charge. At 3 charges, your next attack card deals <b>+6 bonus damage</b> and the charge resets. Cheap cards charge it fast!</li>
+      <li><b>Rewards:</b> after each Guardian falls, pick 1 of 3 new cards to add to your deck and heal 8 HP.</li>
+    </ul>
+    <p>Win by defeating Guardian #3. Lose if your HP reaches 0. Every run shuffles differently — try a poison build, a block-and-bash build, or pure star-charged burst.</p>
+    <div class="row"><button class="btn-pink" id="closeRules">Got it — let's duel!</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="rewardOverlay">
+  <div class="sheet" style="max-width:760px">
+    <div class="big">🏆</div>
+    <h2 style="text-align:center" id="rewardTitle">Guardian defeated!</h2>
+    <p style="text-align:center" id="rewardText">You heal 8 HP. Choose one card to add to your deck:</p>
+    <div class="rewardrow" id="rewardRow"></div>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="sheet">
+    <div class="big" id="endEmoji">🌕</div>
+    <h2 style="text-align:center" id="endTitle">Victory!</h2>
+    <p style="text-align:center" id="endText"></p>
+    <div class="row"><button class="btn-gold" id="againBtn">↻ Play again</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ Card definitions ============ */
+const CARDS = {
+  spark:   {name:"Spark Bolt",    icon:"⚡", type:"Attack", kind:"atk",  cost:1, rarity:"Common",
+            text:"Deal <b>6</b> damage.", dmg:6},
+  slash:   {name:"Moon Slash",    icon:"🌙", type:"Attack", kind:"atk",  cost:2, rarity:"Common",
+            text:"Deal <b>11</b> damage.", dmg:11},
+  comet:   {name:"Comet Crash",   icon:"☄️", type:"Attack", kind:"atk",  cost:3, rarity:"Rare",
+            text:"Deal <b>18</b> damage.", dmg:18},
+  twin:    {name:"Twin Daggers",  icon:"🗡️", type:"Attack", kind:"atk",  cost:1, rarity:"Common",
+            text:"Deal <b>3</b> damage <b>twice</b>.", dmg:3, hits:2},
+  venom:   {name:"Venom Vial",    icon:"🧪", type:"Magic",  kind:"mag",  cost:1, rarity:"Common",
+            text:"Apply <b>4 Poison</b> ☠️.", poison:4},
+  aegis:   {name:"Aegis Ward",    icon:"🛡️", type:"Guard",  kind:"def",  cost:1, rarity:"Common",
+            text:"Gain <b>8 Block</b>.", block:8},
+  bastion: {name:"Star Bastion",  icon:"🏰", type:"Guard",  kind:"def",  cost:2, rarity:"Common",
+            text:"Gain <b>14 Block</b>.", block:14},
+  mend:    {name:"Moonpetal Tea", icon:"🍵", type:"Heal",   kind:"heal", cost:1, rarity:"Common",
+            text:"Heal <b>7 HP</b>.", heal:7},
+  feast:   {name:"Starlight Feast",icon:"🍰",type:"Heal",   kind:"heal", cost:2, rarity:"Rare",
+            text:"Heal <b>13 HP</b>. Draw <b>1</b> card.", heal:13, draw:1},
+  focus:   {name:"Deep Focus",    icon:"🔮", type:"Magic",  kind:"mag",  cost:0, rarity:"Common",
+            text:"Draw <b>2</b> cards.", draw:2},
+  surge:   {name:"Mana Surge",    icon:"💎", type:"Magic",  kind:"mag",  cost:0, rarity:"Rare",
+            text:"Gain <b>2 Energy</b> ⚡ this turn.", energy:2},
+  might:   {name:"Relic Might",   icon:"💪", type:"Magic",  kind:"mag",  cost:1, rarity:"Rare",
+            text:"Gain <b>2 Strength</b> 💪 this fight.", strength:2},
+  drain:   {name:"Soul Siphon",   icon:"🦇", type:"Attack", kind:"atk",  cost:2, rarity:"Rare",
+            text:"Deal <b>8</b> damage. Heal <b>5 HP</b>.", dmg:8, heal:5},
+  thorns:  {name:"Thornmail",     icon:"🌵", type:"Guard",  kind:"def",  cost:1, rarity:"Common",
+            text:"Gain <b>6 Block</b>. Apply <b>2 Poison</b> ☠️.", block:6, poison:2},
+};
+const STARTER_DECK = ["spark","spark","spark","twin","slash","aegis","aegis","bastion","venom","mend","focus","thorns"];
+const REWARD_POOL = ["comet","surge","might","drain","feast","slash","venom","bastion","twin","focus"];
+
+const GUARDIANS = [
+  {name:"Odo the Owl Sage",   face:"🦉", sub:"Guardian 1 of 3 · He hoots before he hits.", hp:38, atk:8,  heavy:14},
+  {name:"Bramble the Boar",    face:"🐗", sub:"Guardian 2 of 3 · All charge, no chill.",     hp:52, atk:10, heavy:17},
+  {name:"Nyx, Vault Dragon",   face:"🐉", sub:"Guardian 3 of 3 · The moon itself holds its breath.", hp:68, atk:12, heavy:20},
+];
+
+/* ============ State ============ */
+let uid = 0, gameToken = 0;
+let S = null;
+
+function makeCard(id){ return {uid: ++uid, id}; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function newRun(){
+  gameToken++;
+  S = {
+    stage: 0, turn: 1, phase: "player", // player | enemy | reward | over
+    player: {hp: 36, maxHp: 36, block: 0, poison: 0, strength: 0, charge: 0},
+    enemy: null,
+    energy: 3, maxEnergy: 3,
+    deck: shuffle(STARTER_DECK.map(makeCard)),
+    hand: [], discard: [],
+    log: [],
+  };
+  startBattle(0, true);
+  log("🌙 The vault door creaks open. Odo the Owl Sage blinks at you…");
+  render();
+}
+
+function startBattle(stage, first){
+  const g = GUARDIANS[stage];
+  S.stage = stage; S.turn = 1; S.phase = "player";
+  S.enemy = {name:g.name, face:g.face, sub:g.sub, hp:g.hp, maxHp:g.hp,
+             atk:g.atk, heavy:g.heavy, block:0, poison:0, strength:0, intent:null};
+  S.player.block = 0; S.player.poison = 0; S.player.strength = 0; S.player.charge = 0;
+  // gather every card back, reshuffle
+  S.deck = shuffle(S.deck.concat(S.hand, S.discard));
+  S.hand = []; S.discard = [];
+  if(!first) log("🚪 " + g.name + " steps into the moonlight!");
+  pickIntent();
+  startPlayerTurn(true);
+}
+
+function pickIntent(){
+  const e = S.enemy, r = Math.random();
+  if(r < 0.52)      e.intent = {kind:"attack", label:"⚔️ Will attack for " + (e.atk + e.strength)};
+  else if(r < 0.68) e.intent = {kind:"heavy",  label:"💥 Charging a heavy hit for " + (e.heavy + e.strength) + "!"};
+  else if(r < 0.84) e.intent = {kind:"guard",  label:"🛡️ Will guard (+10 Block, +1 💪)"};
+  else              e.intent = {kind:"poison", label:"☠️ Will poison you (3 Poison)"};
+}
+
+function drawCards(n){
+  for(let i=0;i<n;i++){
+    if(S.deck.length === 0){
+      if(S.discard.length === 0) return;
+      S.deck = shuffle(S.discard); S.discard = [];
+      log("♻️ Discard pile shuffled back into the deck.");
+    }
+    S.hand.push(S.deck.pop());
+  }
+}
+
+function startPlayerTurn(first){
+  S.phase = "player";
+  S.energy = S.maxEnergy;
+  S.player.block = 0; // block fades
+  if(S.player.poison > 0){
+    const p = S.player.poison;
+    S.player.hp -= p; S.player.poison--;
+    log("☠️ Poison stings you for " + p + ".");
+    floatText("playerBox", "-" + p, "#b6ff7a");
+    if(checkEnd()) { render(); return; }
+  }
+  drawCards(first ? 5 : 5);
+  render();
+}
+
+function damageEnemy(amount, label){
+  const e = S.enemy;
+  const blocked = Math.min(e.block, amount);
+  e.block -= blocked;
+  const dealt = amount - blocked;
+  e.hp -= dealt;
+  shake("enemyBox");
+  floatText("enemyBox", dealt > 0 ? "-" + dealt : "Blocked!", dealt > 0 ? "#ff8fa3" : "#a9aede");
+  log(label + (blocked ? " (" + blocked + " blocked)" : "") + ".");
+}
+
+function damagePlayer(amount, label){
+  const p = S.player;
+  const blocked = Math.min(p.block, amount);
+  p.block -= blocked;
+  const dealt = amount - blocked;
+  p.hp -= dealt;
+  shake("playerBox");
+  floatText("playerBox", dealt > 0 ? "-" + dealt : "Blocked!", dealt > 0 ? "#ff8fa3" : "#a9aede");
+  log(label + (blocked ? " (" + blocked + " blocked)" : "") + ".");
+}
+
+function playCard(cardUid){
+  if(!S || S.phase !== "player") return;
+  const idx = S.hand.findIndex(c => c.uid === cardUid);
+  if(idx < 0) return;
+  const card = S.hand[idx], def = CARDS[card.id];
+  if(def.cost > S.energy) return;
+  S.energy -= def.cost;
+  S.hand.splice(idx, 1);
+  S.discard.push(card);
+
+  const p = S.player, e = S.enemy;
+  let starBonus = 0;
+  if(def.dmg && p.charge >= 3){ starBonus = 6; p.charge = 0; log("✨ Star Charge unleashed! +6 bonus damage."); }
+
+  if(def.dmg){
+    const hits = def.hits || 1;
+    for(let h=0; h<hits; h++){
+      if(e.hp <= 0) break;
+      const amt = def.dmg + p.strength + (h === 0 ? starBonus : 0);
+      damageEnemy(amt, def.icon + " " + def.name + " hits " + e.name + " for " + amt);
+    }
+  }
+  if(def.poison && e.hp > 0){ e.poison += def.poison; log("☠️ " + e.name + " gains " + def.poison + " Poison (now " + e.poison + ")."); }
+  if(def.block){ p.block += def.block; log("🛡️ You gain " + def.block + " Block (now " + p.block + ")."); floatText("playerBox", "+" + def.block + " 🛡️", "#8fd8ff"); }
+  if(def.heal){ const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + def.heal);
+    log("💚 You heal " + (p.hp - before) + " HP."); floatText("playerBox", "+" + (p.hp - before) + " 💚", "#7dffb0"); }
+  if(def.strength){ p.strength += def.strength; log("💪 Your Strength rises to " + p.strength + "."); }
+  if(def.energy){ S.energy += def.energy; log("💎 +" + def.energy + " Energy this turn."); }
+  if(def.draw){ drawCards(def.draw); log("🃏 You draw " + def.draw + " card" + (def.draw>1?"s":"") + "."); }
+
+  p.charge = Math.min(3, p.charge + 1);
+  if(checkEnd()) { render(); return; }
+  render();
+}
+
+function endTurn(){
+  if(!S || S.phase !== "player") return;
+  S.discard.push(...S.hand); S.hand = [];
+  S.phase = "enemy";
+  render();
+  const token = gameToken;
+  setTimeout(() => { if(token === gameToken) enemyTurn(); }, 700);
+}
+
+function enemyTurn(){
+  const e = S.enemy, p = S.player;
+  e.block = 0; // enemy block fades at start of its turn
+  if(e.poison > 0){
+    const amt = e.poison;
+    e.hp -= amt; e.poison--;
+    log("☠️ Poison eats " + e.name + " for " + amt + ".");
+    floatText("enemyBox", "-" + amt, "#b6ff7a");
+    if(checkEnd()) { render(); return; }
+  }
+  const intent = e.intent;
+  if(intent.kind === "attack")      damagePlayer(e.atk + e.strength, "⚔️ " + e.name + " attacks you for " + (e.atk + e.strength));
+  else if(intent.kind === "heavy")  damagePlayer(e.heavy + e.strength, "💥 " + e.name + " lands a heavy hit for " + (e.heavy + e.strength));
+  else if(intent.kind === "guard"){ e.block += 10; e.strength += 1;
+    log("🛡️ " + e.name + " guards (+10 Block) and grows stronger (+1 💪, now " + e.strength + ")."); }
+  else if(intent.kind === "poison"){ p.poison += 3; log("☠️ " + e.name + " poisons you (now " + p.poison + " Poison)."); }
+  if(checkEnd()) { render(); return; }
+  S.turn++;
+  pickIntent();
+  startPlayerTurn(false);
+}
+
+/* returns true if the run/battle ended */
+function checkEnd(){
+  if(S.player.hp <= 0){
+    S.player.hp = 0; S.phase = "over";
+    showEnd(false);
+    return true;
+  }
+  if(S.enemy.hp <= 0){
+    S.enemy.hp = 0;
+    if(S.stage >= GUARDIANS.length - 1){
+      S.phase = "over";
+      showEnd(true);
+    } else {
+      S.phase = "reward";
+      const before = S.player.hp;
+      S.player.hp = Math.min(S.player.maxHp, S.player.hp + 8);
+      log("🏆 " + S.enemy.name + " is defeated! You heal " + (S.player.hp - before) + " HP.");
+      showReward();
+    }
+    return true;
+  }
+  return false;
+}
+
+function showReward(){
+  document.getElementById("rewardTitle").textContent = "🏆 " + S.enemy.name + " defeated!";
+  document.getElementById("rewardText").textContent =
+    "Guardian " + (S.stage + 1) + " of 3 down. You heal 8 HP (now " + S.player.hp + "/" + S.player.maxHp + "). Choose one card to add to your deck:";
+  const picks = shuffle(REWARD_POOL.slice()).slice(0, 3);
+  const row = document.getElementById("rewardRow");
+  row.innerHTML = "";
+  picks.forEach(id => {
+    const el = cardElement({uid:-1, id}, false);
+    el.addEventListener("click", () => {
+      S.deck.push(makeCard(id));
+      document.getElementById("rewardOverlay").classList.remove("show");
+      log("🎁 " + CARDS[id].name + " added to your deck.");
+      startBattle(S.stage + 1, false);
+      render();
+    });
+    row.appendChild(el);
+  });
+  document.getElementById("rewardOverlay").classList.add("show");
+  render();
+}
+
+function showEnd(won){
+  document.getElementById("endEmoji").textContent = won ? "🌕" : "💀";
+  document.getElementById("endTitle").textContent = won ? "Victory! The Vault is yours!" : "The moon sets on your run…";
+  document.getElementById("endText").textContent = won
+    ? "All three Guardians defeated with " + S.player.hp + " HP to spare, in " + S.turn + " turns on the final fight. The relics hum a happy tune. Play again for a different deck!"
+    : "You fell to " + S.enemy.name + " (Guardian " + (S.stage + 1) + " of 3). Shuffle up and try a new build — poison, block, or star-charged burst!";
+  document.getElementById("endOverlay").classList.add("show");
+}
+
+/* ============ Rendering ============ */
+function log(msg){ S.log.unshift(msg); S.log = S.log.slice(0, 4); }
+function shake(id){ const el = document.getElementById(id);
+  el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+function floatText(boxId, text, color){
+  const box = document.getElementById(boxId);
+  const s = document.createElement("span");
+  s.className = "float"; s.textContent = text; s.style.color = color;
+  s.style.left = (38 + Math.random() * 24) + "%"; s.style.top = "34%";
+  box.appendChild(s); setTimeout(() => s.remove(), 1050);
+}
+function chips(el, who){
+  const parts = [];
+  if(who.block > 0)    parts.push("🛡️ Block " + who.block);
+  if(who.poison > 0)   parts.push("☠️ Poison " + who.poison);
+  if(who.strength > 0) parts.push("💪 Strength " + who.strength);
+  if(who.charge !== undefined) parts.push("✨ Star Charge " + who.charge + "/3" + (who.charge >= 3 ? " — next attack +6!" : ""));
+  el.innerHTML = parts.length
+    ? parts.map(t => '<span class="chip">' + t + "</span>").join("")
+    : '<span class="chip" style="opacity:.55">No effects</span>';
+}
+function cardElement(card, playable){
+  const def = CARDS[card.id];
+  const el = document.createElement("div");
+  el.className = "card " + def.kind + (def.rarity === "Rare" ? " rare" : "") + (playable ? "" : " disabled");
+  el.innerHTML =
+    '<div class="cost">' + def.cost + "</div>" +
+    '<div class="cicon">' + def.icon + "</div>" +
+    '<div class="cname">' + def.name + "</div>" +
+    '<div class="ctype">' + def.type + "</div>" +
+    '<div class="ctext">' + def.text + "</div>" +
+    '<div class="rarity">' + (def.rarity === "Rare" ? "★ Rare ★" : "Common") + "</div>";
+  return el;
+}
+function render(){
+  const p = S.player, e = S.enemy;
+  document.getElementById("playerSub").textContent = "Guardian " + (S.stage + 1) + " of 3";
+  document.getElementById("playerHp").textContent = "❤️ " + Math.max(0,p.hp) + " / " + p.maxHp + " HP";
+  document.getElementById("playerBar").style.width = Math.max(0, p.hp / p.maxHp * 100) + "%";
+  document.getElementById("enemyFace").textContent = e.face;
+  document.getElementById("enemyName").textContent = e.name;
+  document.getElementById("enemySub").textContent = e.sub;
+  document.getElementById("enemyHp").textContent = "❤️ " + Math.max(0,e.hp) + " / " + e.maxHp + " HP";
+  document.getElementById("enemyBar").style.width = Math.max(0, e.hp / e.maxHp * 100) + "%";
+  document.getElementById("enemyIntent").textContent =
+    S.phase === "over" || S.phase === "reward" ? "" : "Intent: " + e.intent.label;
+  document.getElementById("playerIntent").textContent =
+    p.charge >= 3 ? "✨ Star Charge full — your next attack deals +6!" : "";
+  chips(document.getElementById("playerChips"), p);
+  chips(document.getElementById("enemyChips"), e);
+
+  let bolts = "";
+  for(let i=0;i<Math.max(S.maxEnergy, S.energy);i++)
+    bolts += '<span class="' + (i < S.energy ? "" : "off") + '">⚡</span>';
+  document.getElementById("energy").innerHTML = bolts;
+  document.getElementById("deckCount").textContent = S.deck.length;
+  document.getElementById("discardCount").textContent = S.discard.length;
+  document.getElementById("turnCount").textContent = S.turn;
+  document.getElementById("turnMsg").textContent =
+    S.phase === "player" ? "Your turn — play cards, then end your turn." :
+    S.phase === "enemy"  ? e.name + " is acting…" :
+    S.phase === "reward" ? "Choose your reward!" : "Run over.";
+  document.getElementById("endBtn").disabled = S.phase !== "player";
+
+  const hand = document.getElementById("hand");
+  hand.innerHTML = "";
+  S.hand.forEach(card => {
+    const def = CARDS[card.id];
+    const playable = S.phase === "player" && def.cost <= S.energy;
+    const el = cardElement(card, playable);
+    el.title = def.name + " — cost " + def.cost;
+    el.addEventListener("click", () => playCard(card.uid));
+    hand.appendChild(el);
+  });
+  if(S.hand.length === 0 && S.phase === "player")
+    hand.innerHTML = '<div style="color:var(--muted);align-self:center">No cards in hand — end your turn to draw a fresh hand.</div>';
+
+  document.getElementById("log").innerHTML =
+    S.log.map((m,i) => '<div class="' + (i>0 ? "dim" : "") + '">' + m + "</div>").join("");
+}
+
+/* ============ Wiring ============ */
+document.getElementById("endBtn").addEventListener("click", endTurn);
+document.getElementById("newBtn").addEventListener("click", () => {
+  document.getElementById("endOverlay").classList.remove("show");
+  document.getElementById("rewardOverlay").classList.remove("show");
+  newRun();
+});
+document.getElementById("againBtn").addEventListener("click", () => {
+  document.getElementById("endOverlay").classList.remove("show");
+  newRun();
+});
+document.getElementById("rulesBtn").addEventListener("click", () =>
+  document.getElementById("rulesOverlay").classList.add("show"));
+document.getElementById("closeRules").addEventListener("click", () =>
+  document.getElementById("rulesOverlay").classList.remove("show"));
+
+newRun();
+</script>
+</body>
+</html>
