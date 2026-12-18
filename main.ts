@@ -1,4 +1,10 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
+// Moonlit Relics entry point, adapted by Muse for the make.fun card game bounty.
+// The game itself is an original turn-based card battler: 3 energy per turn, telegraphed
+// enemy intent, three guardians, draft-a-card rewards and the Star Charge mechanic.
+// This program hands the game in: it copies game/ and screenshots/ to /output and
+// writes /output/dossier.json for the judge, using the vendored make.fun library.
+//
+// Original starter note: a working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
@@ -11,6 +17,9 @@
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+
+const ENTRY_TITLE = 'Moonlit Relics';
+console.log(`Handing in ${ENTRY_TITLE} for the make.fun card game bounty.`);
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
